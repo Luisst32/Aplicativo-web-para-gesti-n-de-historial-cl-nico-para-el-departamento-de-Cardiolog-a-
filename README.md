@@ -116,6 +116,6 @@ python manage.py seed_catalog_data
 python manage.py runserver
 ```
 
-Abrir **http://127.0.0.1:8000** e iniciar sesión con el usuario creado.
+Abrir en el navegador **http://127.0.0.1:8000** e iniciar sesión con el usuario creado.
 
 > La clave de Google Gemini se configura desde **Ajustes del Sistema** dentro del aplicativo, no en `.env`.
