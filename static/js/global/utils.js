@@ -87,17 +87,17 @@ function calcIMC(peso, talla) {
     const elPeso = document.getElementById('f_peso');
     const elTalla = document.getElementById('f_talla');
     if (elPeso && elTalla) {
-      const p = parseFloat(elPeso.value) || 0;
-      const t = parseFloat(elTalla.value) || 0;
+      const p = parseFloat(String(elPeso.value || '').replace(',', '.')) || 0;
+      const t = parseFloat(String(elTalla.value || '').replace(',', '.')) || 0;
       const heroP = document.getElementById('heroPeso');
       const heroT = document.getElementById('heroTalla');
       const fImc = document.getElementById('f_imc');
       const fAsc = document.getElementById('f_asc');
       const heroImc = document.getElementById('heroImc');
       const heroAsc = document.getElementById('heroAsc');
-      if (heroP) heroP.textContent = p ? `${p} kg` : '--';
-      if (heroT) heroT.textContent = t ? `${t} cm` : '--';
-      if (p > 20 && t > 50) {
+      if (heroP) heroP.textContent = p > 0 ? `${p} kg` : '--';
+      if (heroT) heroT.textContent = t > 0 ? `${t} cm` : '--';
+      if (p > 0 && t > 0) {
         const imcVal = (p / ((t / 100) * (t / 100))).toFixed(2);
         const ascVal = Math.sqrt((p * t) / 3600).toFixed(2);
         if (fImc) fImc.value = imcVal;

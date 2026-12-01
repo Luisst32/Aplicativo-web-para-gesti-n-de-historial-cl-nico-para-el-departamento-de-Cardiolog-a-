@@ -18,11 +18,11 @@
             <div class="grid form-grid-3" style="margin-bottom: 14px;">
               <div class="form-field">
                 <label class="field-label">1.- Peso (kg)</label>
-                <input type="number" class="form-input" id="f_peso" placeholder="kg" step="0.1" oninput="calcIMC()" name="f_peso">
+                <input type="number" class="form-input" id="f_peso" placeholder="kg" step="0.1" oninput="calcIMC()" onkeyup="calcIMC()" onchange="calcIMC()" name="f_peso">
               </div>
               <div class="form-field">
                 <label class="field-label">2.- Talla (cm)</label>
-                <input type="number" class="form-input" id="f_talla" placeholder="cm" step="0.1" oninput="calcIMC()" name="f_talla">
+                <input type="number" class="form-input" id="f_talla" placeholder="cm" step="0.1" oninput="calcIMC()" onkeyup="calcIMC()" onchange="calcIMC()" name="f_talla">
               </div>
               <div class="form-field">
                 <label class="field-label">5.- Perímetro Abdominal (cm)</label>
@@ -144,8 +144,8 @@
               </div>
               <!-- Si NO es normal, aparecen los hallazgos patológicos -->
               <div class="condition-details">
-                <label class="field-label"><input type="checkbox" name="hepatomegalia" id="abdom_hepato"> Tiene hepatomegalia</label>
-                <label class="field-label"><input type="checkbox" name="organomegalia" id="abdom_organo"> Tiene organomegalia.</label>
+                <label class="field-label"><input type="checkbox" name="hepatomegalia" id="abdom_hepato" value="1"> Tiene hepatomegalia</label>
+                <label class="field-label"><input type="checkbox" name="organomegalia" id="abdom_organo" value="1"> Tiene organomegalia.</label>
                 <span class="field-label" style="margin-left: 8px;">Otras Cuales:</span>
                 <input type="text" class="form-input" id="abd_alteracion_detalle" name="abd_alteracion_detalle" style="flex: 1; min-width: 160px;" placeholder="Detalles de alteración abdominal...">
               </div>

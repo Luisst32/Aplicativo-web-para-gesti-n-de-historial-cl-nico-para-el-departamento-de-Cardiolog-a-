@@ -339,8 +339,7 @@ function montarModalAgregarPaciente(onListo) {
             <label class="field-label">Estamento Institucional *</label>
             <select class="form-select" id="m_estamento" name="m_estamento" onchange="aplicarReglaFacultadModal()">
               <option value="PDI">PDI (Profesor)</option>
-              <option value="AD">Código de Trabajo</option>
-              <option value="PAS">Código de trabajo</option>
+              <option value="PAS">Código de Trabajo</option>
               <option value="SERVICIO">SERVICIO (Mantenimiento / Apoyo)</option>
               <option value="ESTUDIANTES">ESTUDIANTES</option>
             </select>

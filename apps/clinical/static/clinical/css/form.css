@@ -981,3 +981,131 @@ body {
   outline: none;
   box-shadow: 0 0 0 2px rgba(58, 160, 255, 0.2) !important;
 }
+
+/* ==========================================================================
+   HISTORIA DE CÁNCER (TIPOS Y TRATAMIENTOS QT / RT)
+   ========================================================================== */
+.cancer-section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.cancer-section-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+.cancer-types-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+  width: 100%;
+}
+.cancer-type-card {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--color-white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+  margin-bottom: 0 !important;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+.cancer-type-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.cancer-type-card.selected-yes {
+  background: var(--color-ice-blue) !important;
+  border-color: var(--color-primary-blue) !important;
+}
+.cancer-type-card.selected-yes .cancer-type-name {
+  color: var(--color-primary-blue);
+  font-weight: 700;
+}
+.cancer-type-card.selected-no {
+  background: #f8fafc !important;
+  border-color: var(--slate-200) !important;
+}
+.cancer-type-card.selected-no .cancer-type-name {
+  color: var(--color-text-muted);
+}
+.cancer-type-name {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--color-navy);
+  white-space: nowrap;
+}
+.condition-row .condition-details .cancer-type-select,
+.cancer-type-select {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 2px 24px 2px 8px !important;
+  font-size: 0.8rem !important;
+  font-weight: 500;
+  border-radius: var(--radius-xs) !important;
+  border: 1px solid var(--slate-200) !important;
+  background-color: var(--color-white) !important;
+  color: var(--color-navy) !important;
+  width: auto !important;
+  min-width: 102px !important;
+  max-width: 115px !important;
+  cursor: pointer;
+  line-height: normal;
+}
+.cancer-type-select:focus {
+  border-color: var(--color-primary-blue) !important;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(58, 160, 255, 0.2) !important;
+}
+.cancer-otro-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+}
+.cancer-treatments-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  width: 100%;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--slate-200);
+}
+.cancer-treatment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 1100px) {
+  .cancer-types-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 800px) {
+  .cancer-treatments-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .cancer-types-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -102,6 +102,18 @@ def _ethnicity_to_form_code(ethnicity) -> str:
     return mapping.get(raw, raw)
 
 
+def _province_to_form_code(province):
+    """Convierte el nombre de provincia a la clave en mayúsculas sin tildes usada en los <select> HTML."""
+    if not province or not getattr(province, 'name', None):
+        return "GUAYAS"
+    import unicodedata
+    folded = ''.join(
+        ch for ch in unicodedata.normalize('NFD', str(province.name))
+        if unicodedata.category(ch) != 'Mn'
+    )
+    return folded.upper().strip() or "GUAYAS"
+
+
 def _patient_to_dict(patient, visit=None):
     """
     Serializes a Patient and their active Visit into the structure expected
@@ -213,17 +225,17 @@ def _patient_to_dict(patient, visit=None):
         "institucion_nombre": patient.institution.name if (patient.institution and patient.institution.name) else (patient.institution.acronym if patient.institution else ""),
         "facultad": visit.faculty if visit and visit.faculty else "",
         "ciudad": visit.residence_canton.name if (visit and visit.residence_canton) else (patient.birth_canton.name if patient.birth_canton else "Milagro"),
-        "provincia": visit.residence_canton.province.name.upper() if (visit and visit.residence_canton and visit.residence_canton.province) else "GUAYAS",
+        "provincia": _province_to_form_code(visit.residence_canton.province) if (visit and visit.residence_canton and visit.residence_canton.province) else "GUAYAS",
         "telefono": phone_val,
         "correo": email_val,
         "email": email_val,
         "municipio": patient.birth_canton.name if patient.birth_canton else "Milagro",
-        "provincia_nac": patient.birth_canton.province.name.upper() if (patient.birth_canton and patient.birth_canton.province) else "GUAYAS",
+        "provincia_nac": _province_to_form_code(patient.birth_canton.province) if (patient.birth_canton and patient.birth_canton.province) else "GUAYAS",
         "numeroVisita": visit.visit_number if (visit and visit.visit_number) else 1,
         "raza": _ethnicity_to_form_code(patient.ethnicity),
         "estado_civil": ms_val,
-        "hijos": str(visit.num_children if (visit and visit.num_children is not None) else 0),
-        "convivientes": str(visit.num_cohabitants if (visit and visit.num_cohabitants is not None) else 4),
+        "hijos": str(visit.num_children) if (visit and visit.num_children is not None) else "",
+        "convivientes": str(visit.num_cohabitants) if (visit and visit.num_cohabitants is not None) else "",
         "convive_con": ls_val,
         "estudios": ed_val,
         "horario": ws_val,
@@ -1076,9 +1088,9 @@ def _build_form_datos(patient, visit):
         "f_hijos": str(visit.num_children) if (visit and visit.num_children is not None) else "",
         "f_convivientes": str(visit.num_cohabitants) if (visit and visit.num_cohabitants is not None) else "",
         "f_ciudad": visit.residence_canton.name if (visit and visit.residence_canton) else "Milagro",
-        "f_provincia": visit.residence_canton.province.name.upper() if (visit and visit.residence_canton and visit.residence_canton.province) else "GUAYAS",
+        "f_provincia": _province_to_form_code(visit.residence_canton.province) if (visit and visit.residence_canton and visit.residence_canton.province) else "GUAYAS",
         "f_municipio": patient.birth_canton.name if patient.birth_canton else "Milagro",
-        "f_provincia_nac": patient.birth_canton.province.name.upper() if (patient.birth_canton and patient.birth_canton.province) else "GUAYAS",
+        "f_provincia_nac": _province_to_form_code(patient.birth_canton.province) if (patient.birth_canton and patient.birth_canton.province) else "GUAYAS",
         "f_pais_nac": "ECUADOR",
 
         # Modulo 2: Exploración física
@@ -1366,8 +1378,8 @@ def _build_form_datos(patient, visit):
                             datos[spss_k] = val
 
         # Inyecciones y deducciones inteligentes para compatibilidad total con SPSS:
-        # 0. Soplos cardiacos (normalizar grado y tipo sin volcar texto crudo)
-        if 'soplos_cardiacos' in ans_dict:
+        # 0. Soplos cardiacos (normalizar grado y tipo sin volcar texto crudo ni pisar respuestas exactas)
+        if 'soplos_cardiacos' in ans_dict and exact_answers.get('soplos') != 'Si':
             sop_val = str(ans_dict['soplos_cardiacos']).lower().strip()
             if 'no tiene' in sop_val or sop_val in ('no', '0', '0.0'):
                 datos['soplos'] = 'No'
@@ -1379,21 +1391,23 @@ def _build_form_datos(patient, visit):
             elif 'tiene' in sop_val or 'soplo' in sop_val or sop_val in ('si', 'sí', '1', '1.0'):
                 datos['soplos'] = 'Si'
                 mg = re.search(r'grado\s*([1-6])', sop_val)
-                if mg:
-                    datos['soplo_grado'] = mg.group(1)
-                    datos['f_grado_soplo'] = mg.group(1)
-                else:
-                    datos['soplo_grado'] = str(vs.murmur_grade) if (vs and vs.murmur_grade) else ''
-                    datos['f_grado_soplo'] = str(vs.murmur_grade) if (vs and vs.murmur_grade) else ''
+                if 'soplo_grado' not in exact_answers:
+                    if mg:
+                        datos['soplo_grado'] = mg.group(1)
+                        datos['f_grado_soplo'] = mg.group(1)
+                    else:
+                        datos['soplo_grado'] = str(vs.murmur_grade) if (vs and vs.murmur_grade) else ''
+                        datos['f_grado_soplo'] = str(vs.murmur_grade) if (vs and vs.murmur_grade) else ''
 
-                if 'sist' in sop_val:
-                    datos['soplo_tipo'] = 'Sistólico'
-                    datos['f_soplo_sistolico'] = 'Si'
-                    datos['f_soplo_diastolico'] = 'No'
-                elif 'diast' in sop_val:
-                    datos['soplo_tipo'] = 'Diastólico'
-                    datos['f_soplo_diastolico'] = 'Si'
-                    datos['f_soplo_sistolico'] = 'No'
+                if 'soplo_tipo' not in exact_answers:
+                    if 'sist' in sop_val:
+                        datos['soplo_tipo'] = 'Sistólico'
+                        datos['f_soplo_sistolico'] = 'Si'
+                        datos['f_soplo_diastolico'] = 'No'
+                    elif 'diast' in sop_val:
+                        datos['soplo_tipo'] = 'Diastólico'
+                        datos['f_soplo_diastolico'] = 'Si'
+                        datos['f_soplo_sistolico'] = 'No'
 
         # 0.1. Edad real reportada en SPSS/VisitAnswer (solo si el paciente no tiene fecha de nacimiento)
         if not patient.birth_date and ans_dict.get('edad'):

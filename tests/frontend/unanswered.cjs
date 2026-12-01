@@ -1,4 +1,4 @@
-﻿const test=require('node:test');
+const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {JSDOM}=require('jsdom');
@@ -39,15 +39,22 @@ test('statistics use answered denominator and keep missing separate',()=>{
 
 test('null icon clears explicit radio and checkbox answers without submitting',()=>{
  const w=setup(),form=w.document.querySelector('form');
+ const extra=w.document.createElement('label');
+ extra.innerHTML='<input type="checkbox" name="custom_three_state" value="1">Extra';
+ form.append(extra);
+ w.inicializarRespuestasVacias();
+ assert.equal(form.querySelector('[data-clear-answer="cancer_colon"]'),null);
  form.querySelector('[value="Si"]').checked=true;
- const select=form.querySelector('select');select.value='1';select.dispatchEvent(new w.Event('change'));
+ const extraSel=form.elements['custom_three_state']._answerSelect;extraSel.value='1';extraSel.dispatchEvent(new w.Event('change'));
+ const cancerSel=form.elements['cancer_colon']._answerSelect;cancerSel.value='1';cancerSel.dispatchEvent(new w.Event('change'));
  let submits=0;form.addEventListener('submit',e=>{e.preventDefault();submits++;});
- for(const name of ['nc_asma','cancer_colon']) {
+ for(const name of ['nc_asma','custom_three_state']) {
    const button=form.querySelector(`[data-clear-answer="${name}"]`);
    assert.equal(button.type,'button');button.click();
  }
+ cancerSel.value='';cancerSel.dispatchEvent(new w.Event('change'));
  const data=new w.FormData(form);w.serializarRespuestasVacias(form,data);
- assert.equal(data.get('nc_asma'),'');assert.equal(data.get('cancer_colon'),'');
+ assert.equal(data.get('nc_asma'),'');assert.equal(data.get('custom_three_state'),'');assert.equal(data.get('cancer_colon'),'');
  assert.equal(submits,0);
  w.inicializarRespuestasVacias();
  assert.equal(form.querySelectorAll('[data-clear-answer]').length,2);
@@ -78,15 +85,21 @@ test('every clinical radio group has a NULL button and family selectors start at
  w.document.body.innerHTML='<form id="ehrCleanForm">'+fs.readdirSync(modules).filter(f=>f.endsWith('.html')).map(f=>fs.readFileSync(path.join(modules,f),'utf8')).join('')+'</form>';
  const form=w.document.querySelector('form');
  w.inicializarRespuestasVacias();
+ const noNullButtonRadios=new Set(['r_hta_trat','r_dislip_trat','hc_revasc_tipo','mapa_resultado','hc_valvulopatia_operado','holter_resultado','r_irc_tipo','ecg_t_simetrica','ecg_t_asimetrica']);
  const names=new Set([...form.querySelectorAll('input[type="radio"]')].map(r=>r.name));
  for(const name of names){
-   assert.ok([...form.querySelectorAll('[data-clear-answer]')].some(b=>b.dataset.clearAnswer===name),name);
+   if(noNullButtonRadios.has(name)){
+     assert.ok(![...form.querySelectorAll('[data-clear-answer]')].some(b=>b.dataset.clearAnswer===name),name);
+   }else{
+     assert.ok([...form.querySelectorAll('[data-clear-answer]')].some(b=>b.dataset.clearAnswer===name),name);
+   }
    assert.equal([...form.elements[name]].find(r=>r.checked).value,'',name);
  }
- for(const name of ['ant_padre_hta','ant_padre_dm','ant_padre_dislip','ant_madre_hta','ant_madre_dm','ant_madre_dislip']){
+ for(const name of ['ant_padre_hta','ant_padre_dm','ant_padre_dislip','ant_madre_hta','ant_madre_dm','ant_madre_dislip','cancer_pulmon','cancer_prostata','cancer_colon','cancer_mama','cancer_vejiga','cancer_utero','cancer_ovario','cancer_otro']){
    const input=form.elements[name];
    assert.equal(input._answerSelect.value,'');
    assert.equal(input._answerSelect.options[0].textContent,'Seleccionar');
+   assert.ok(![...form.querySelectorAll('[data-clear-answer]')].some(b=>b.dataset.clearAnswer===name),name);
  }
  const radio=form.querySelector('[name="res_fsvi"][value="Normal"]');radio.checked=true;
  [...form.querySelectorAll('[data-clear-answer]')].find(b=>b.dataset.clearAnswer==='res_fsvi').click();

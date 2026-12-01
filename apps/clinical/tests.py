@@ -996,3 +996,92 @@ class SecureShareTests(TestCase):
         share.refresh_from_db()
         self.assertGreaterEqual(share.download_count, 1)
 
+    def test_form_save_persists_residence_and_birth_cantons(self):
+        from catalog.models import QuestionnaireSection
+        prov_esm, _ = Province.objects.get_or_create(country=self.country, iso_code='EC-E', defaults={'name': 'Esmeraldas'})
+        Canton.objects.get_or_create(province=prov_esm, dpa_code='0801', defaults={'name': 'Esmeraldas'})
+        Canton.objects.get_or_create(province=prov_esm, dpa_code='0802', defaults={'name': 'Atacames'})
+        prov_man, _ = Province.objects.get_or_create(country=self.country, iso_code='EC-M', defaults={'name': 'Manabí'})
+        Canton.objects.get_or_create(province=prov_man, dpa_code='1301', defaults={'name': 'Portoviejo'})
+        Canton.objects.get_or_create(province=prov_man, dpa_code='1308', defaults={'name': 'Manta'})
+        QuestionnaireSection.objects.get_or_create(code='MOD_3_FACTORES_MOD', defaults={'name': 'Factores', 'display_order': 1})
+
+        self.client.force_login(self.user)
+        payload = {
+            'idPaciente': self.patient.patient_id,
+            'f_nombre': self.patient.first_names,
+            'f_apellido1': self.patient.last_name1,
+            'f_apellido2': self.patient.last_name2 or '',
+            'f_universidad': 'UNEMI',
+            'f_estamento': 'PAS',
+            'f_provincia': 'ESMERALDAS',
+            'f_ciudad': 'Atacames',
+            'f_provincia_nac': 'MANABI',
+            'f_municipio': 'Manta',
+            'rose_1': 'Si',
+            'rose_zona_1': '1',
+            'rose_zona_3': '0',
+            'rose_zona_5': 'on',
+            'hepatomegalia': 'on',
+        }
+        resp = self.client.post('/clinical/api/ficha/guardar/', data=payload)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        body = resp.json()
+        self.assertTrue(body.get('success'), body)
+
+        self.patient.refresh_from_db()
+        self.visit.refresh_from_db()
+        self.assertEqual(self.visit.residence_canton.name, 'Atacames')
+        self.assertEqual(self.patient.birth_canton.name, 'Manta')
+        self.assertEqual(body['datos']['f_provincia'], 'ESMERALDAS')
+        self.assertEqual(body['datos']['f_ciudad'], 'Atacames')
+        self.assertEqual(body['datos']['f_provincia_nac'], 'MANABI')
+        self.assertEqual(body['datos']['f_municipio'], 'Manta')
+        self.assertEqual(body['datos']['rose_zona_1'], '1')
+        self.assertEqual(body['datos']['rose_zona_3'], '0')
+        self.assertEqual(body['datos']['rose_zona_5'], '1')
+        self.assertEqual(body['paciente']['provincia'], 'ESMERALDAS')
+        self.assertEqual(body['paciente']['ciudad'], 'Atacames')
+        self.assertEqual(body['paciente']['provincia_nac'], 'MANABI')
+        self.assertEqual(body['paciente']['municipio'], 'Manta')
+
+    def test_form_save_preserves_conditional_subquestions_across_saves(self):
+        from catalog.models import EcgRhythm, QuestionnaireSection
+        QuestionnaireSection.objects.get_or_create(code='MOD_3_FACTORES_MOD', defaults={'name': 'Factores', 'display_order': 1})
+        EcgRhythm.objects.get_or_create(name='Ritmo Sinusal (RS)')
+        self.client.force_login(self.user)
+
+        conditional_payload = {
+            'idPaciente': self.patient.patient_id,
+            'f_universidad': 'UNEMI',
+            'f_tas': '120', 'f_tsi': '80', 'f_sat_o2': '98', 'f_fc': '72',
+            'ecg_ritmo': 'RS',
+            'r_hta': 'Si', 'r_hta_trat': 'No', 'hta_medicamentos': 'Losartán 50mg',
+            'r_mapa': 'Si', 'mapa_resultado': 'Normal',
+            'r_dm': 'Si', 'dm_clasificacion': 'Diabetes tipo 2, tratada solo con antidiabéticos orales.', 'dm_farmacos': 'Metformina',
+            'r_dislip': 'Si', 'r_dislip_trat': 'No', 'dislip_tipo': 'Mixta', 'dislip_farmacos': 'Atorvastatina',
+            'r_holter': 'Si', 'holter_resultado': 'Normal',
+            'r_irc': 'Si', 'r_irc_tipo': 'dialisis',
+            'hc_revasc': 'Si', 'hc_revasc_tipo': 'bypass',
+            'hc_valvulopatia': 'Si', 'hc_valvulopatia_cuales': 'Insuficiencia mitral', 'hc_valvulopatia_operado': 'No',
+            'nc_cancer': 'Si', 'cancer_pulmon': '1', 'cancer_otro': '1', 'cancer_otro_detalle': 'Melanoma', 'cancer_qt': 'No', 'cancer_rt': 'Si',
+            'soplos': 'Si', 'soplo_grado': '2', 'soplo_tipo': 'Sistólico',
+            'ecg_t_negativa': 'Si', 'ecg_t_negativa_complejos': 'V1-V3', 'ecg_t_simetrica': 'Si', 'ecg_t_asimetrica': 'No',
+            'pred_q13_consume': 'Si', 'pred_leche_vasos_dia': '2', 'pred_leche_tipo': 'Descremada',
+            'af_aerobicos': 'Si', 'af_aero_cual': 'Caminar', 'af_aero_veces_sem': '4', 'af_aero_minutos_dia': '30',
+        }
+        r1 = self.client.post('/clinical/api/ficha/guardar/', data=conditional_payload)
+        self.assertEqual(r1.status_code, 200, r1.content)
+
+        # Segundo guardado activando otra pregunta condicional adicional
+        second_payload = {**conditional_payload, 'covid_cv': 'Si', 'covid_cv_detalle': 'Miocarditis leve'}
+        r2 = self.client.post('/clinical/api/ficha/guardar/', data=second_payload)
+        self.assertEqual(r2.status_code, 200, r2.content)
+        datos = r2.json()['datos']
+
+        for key, expected in second_payload.items():
+            if key in ('idPaciente', 'f_universidad'):
+                continue
+            self.assertEqual(datos.get(key), expected, f"Mismatch on {key}: {datos.get(key)!r} != {expected!r}")
+
+

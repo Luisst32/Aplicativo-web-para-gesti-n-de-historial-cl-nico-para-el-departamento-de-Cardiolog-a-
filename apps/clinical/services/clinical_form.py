@@ -412,6 +412,16 @@ def update_clinical_record(patient, raw_data, user, client_ip):
                 ecg.negative_t_symmetric = nullable_bool(raw_data.get('ecg_t_simetrica'))
             if any(key in raw_data for key in ('ecg_t_asimetrica',)):
                 ecg.negative_t_asymmetric = nullable_bool(raw_data.get('ecg_t_asimetrica'))
+            if ecg.negative_t_wave is not True:
+                ecg.negative_t_symmetric = None
+                ecg.negative_t_asymmetric = None
+                if 'ecg_t_simetrica' in raw_data:
+                    raw_data['ecg_t_simetrica'] = ''
+                if 'ecg_t_asimetrica' in raw_data:
+                    raw_data['ecg_t_asimetrica'] = ''
+            elif ecg.negative_t_symmetric is True and ecg.negative_t_asymmetric is True:
+                ecg.negative_t_asymmetric = False
+                raw_data['ecg_t_asimetrica'] = 'No'
             if any(key in raw_data for key in ('ecg_st_ascenso',)):
                 ecg.st_elevation_pathological = nullable_bool(raw_data.get('ecg_st_ascenso'))
             if raw_data.get('ecg_st_ascenso_mm'):
@@ -525,6 +535,10 @@ def update_clinical_record(patient, raw_data, user, client_ip):
                 continue
             val_str = '' if v is None else str(v).strip()
             k_clean = k.strip()
+            if k_clean in CHECKBOX_FIELDS and val_str.lower() == 'on':
+                val_str = '1'
+            elif k_clean in CHECKBOX_FIELDS and val_str.lower() == 'off':
+                val_str = '0'
             if k_clean in ('f_nombre', 'f_apellido1', 'f_apellido2', 'f_cedula', 'f_telefono', 'f_correo') and ('***' in val_str or val_str == '[Protegido]'):
                 continue
 

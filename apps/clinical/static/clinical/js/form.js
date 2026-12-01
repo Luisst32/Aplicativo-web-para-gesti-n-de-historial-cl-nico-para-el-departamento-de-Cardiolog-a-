@@ -280,7 +280,7 @@ function restringirCamposNumericos() {
     if (!el.matches || ev.ctrlKey || ev.metaKey || ev.key.length > 1) return;
     if (el.matches('input[type="number"]')) {
       const decimales = el.step && el.step !== '1';
-      const permitido = /[0-9]/.test(ev.key) || (decimales && ev.key === '.' && !el.value.includes('.'));
+      const permitido = /[0-9]/.test(ev.key) || (decimales && (ev.key === '.' || ev.key === ','));
       if (!permitido) ev.preventDefault();
     } else if (el.matches('input[inputmode="numeric"]')) {
       if (!/[0-9]/.test(ev.key)) ev.preventDefault();
@@ -615,12 +615,29 @@ function onUniversidadChange(uni, selectedFacultad) {
   const heroFac = document.getElementById('heroFacultad');
   if (heroFac) heroFac.textContent = selFac.value || cleanUni;
 }
+function _plegarTextoCatalogo(valor) {
+  return String(valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function _normalizarClaveProvincia(prov) {
+  return String(prov || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .trim();
+}
+
 function onProvinciaNacChange(prov, selectedMunicipio) {
   const selMun = document.getElementById('f_municipio');
   if (!selMun) return;
 
-  const provKey = (prov || 'GUAYAS').toUpperCase().trim();
+  const provKey = _normalizarClaveProvincia(prov || 'GUAYAS') || 'GUAYAS';
   const cantones = CANTONES_POR_PROVINCIA[provKey] || ['Milagro', 'Guayaquil', 'Durán', 'Daule'];
+  const targetFold = _plegarTextoCatalogo(selectedMunicipio);
 
   selMun.innerHTML = '<option value="">-- Seleccionar Cantón / Municipio --</option>';
   let matched = false;
@@ -629,7 +646,7 @@ function onProvinciaNacChange(prov, selectedMunicipio) {
     const opt = document.createElement('option');
     opt.value = cant;
     opt.textContent = cant;
-    if (selectedMunicipio && (cant.toLowerCase() === String(selectedMunicipio).toLowerCase())) {
+    if (targetFold && _plegarTextoCatalogo(cant) === targetFold) {
       opt.selected = true;
       matched = true;
     }
@@ -651,8 +668,9 @@ function onProvinciaResidenciaChange(prov, selectedCiudad) {
   const selCiu = document.getElementById('f_ciudad');
   if (!selCiu) return;
 
-  const provKey = (prov || 'GUAYAS').toUpperCase().trim();
+  const provKey = _normalizarClaveProvincia(prov || 'GUAYAS') || 'GUAYAS';
   const cantones = CANTONES_POR_PROVINCIA[provKey] || ['Milagro', 'Guayaquil', 'Durán', 'Daule'];
+  const targetFold = _plegarTextoCatalogo(selectedCiudad);
 
   selCiu.innerHTML = '<option value="">-- Seleccionar Cantón / Ciudad --</option>';
   let matched = false;
@@ -661,7 +679,7 @@ function onProvinciaResidenciaChange(prov, selectedCiudad) {
     const opt = document.createElement('option');
     opt.value = cant;
     opt.textContent = cant;
-    if (selectedCiudad && (cant.toLowerCase() === String(selectedCiudad).toLowerCase())) {
+    if (targetFold && _plegarTextoCatalogo(cant) === targetFold) {
       opt.selected = true;
       matched = true;
     }
@@ -763,7 +781,12 @@ function toggleCondition(rowId, show) {
       ctrl.disabled = !show;
       if (ctrl._answerSelect) {
         ctrl._answerSelect.disabled = !show;
-        if (!show) { ctrl.dataset.answer = ''; ctrl._answerSelect.value = ''; }
+        if (!show) {
+          ctrl.dataset.answer = '';
+          ctrl._answerSelect.value = '';
+          const stateCard = ctrl.closest('.rose-zone-card, .family-item-row, .cancer-type-card');
+          if (stateCard) stateCard.classList.remove('selected-yes', 'selected-no');
+        }
       }
       if (!show) {
         ctrl.style.pointerEvents = 'none';
@@ -784,7 +807,24 @@ function toggleCondition(rowId, show) {
       }
     });
   });
+  if (rowId === 'row_nc_cancer' && typeof sincronizarCancerOtroDetalle === 'function') {
+    sincronizarCancerOtroDetalle();
+  }
 }
+
+function sincronizarCancerOtroDetalle() {
+  const chkOtro = document.getElementById('cancer_otro');
+  const wrap = document.getElementById('cancer_otro_detalle_wrap');
+  const inp = document.getElementById('cancer_otro_detalle');
+  const mostrar = Boolean(chkOtro && chkOtro.checked && !chkOtro.disabled);
+  if (wrap) wrap.style.display = mostrar ? 'flex' : 'none';
+  if (inp) {
+    inp.style.display = mostrar ? '' : 'none';
+    inp.disabled = !mostrar || Boolean(window.CLINICAL_ACCESS && window.CLINICAL_ACCESS.change === false);
+    if (!mostrar) inp.value = '';
+  }
+}
+window.sincronizarCancerOtroDetalle = sincronizarCancerOtroDetalle;
 
 // Sincronizar y bloquear todas las opciones condicionales en 'No' en todo el formulario
 function inicializarTodasLasCondiciones() {
@@ -816,6 +856,8 @@ function inicializarTodasLasCondiciones() {
       }
     }
   });
+  sincronizarEstadoAnalisisClinicos();
+  sincronizarComentariosEcografia();
 }
 
 function onBirthDateChange(dateStr) {
@@ -973,14 +1015,14 @@ function seleccionarPaciente(p, h) {
   onUniversidadChange(uniVal, p.facultad);
 
   // Provincia y Cantón de Nacimiento
-  const provNacVal = p.provincia_nac || p.provincia || 'GUAYAS';
+  const provNacVal = _normalizarClaveProvincia(p.provincia_nac || p.provincia || 'GUAYAS') || 'GUAYAS';
   if (document.getElementById('f_provincia_nac')) {
     document.getElementById('f_provincia_nac').value = provNacVal;
   }
   onProvinciaNacChange(provNacVal, p.municipio || 'Milagro');
 
   // Provincia y Cantón de Residencia
-  const provResVal = p.provincia || 'GUAYAS';
+  const provResVal = _normalizarClaveProvincia(p.provincia || 'GUAYAS') || 'GUAYAS';
   if (document.getElementById('f_provincia')) {
     document.getElementById('f_provincia').value = provResVal;
   }
@@ -1003,7 +1045,7 @@ function seleccionarPaciente(p, h) {
   if (p.ingresos && document.getElementById('f_ingresos')) document.getElementById('f_ingresos').value = p.ingresos;
 
   document.getElementById('f_sexo').value = p.sexo;
-  document.getElementById('f_estamento').value = p.estamento;
+  document.getElementById('f_estamento').value = (p.estamento === 'AD') ? 'PAS' : p.estamento;
 
   // Medidas y constantes del historial específico (o de paciente si no hay historial)
   const pesoVal = (h && h.peso) ? h.peso : (p.peso || '');
@@ -1227,6 +1269,99 @@ async function guardarFichaCompleta() {
   }
 }
 
+const PARES_RADIO_COMENTARIO_ECO = [
+  ['res_eco_normal', 'res_eco_comentario'],
+  ['res_eco_vascular', 'res_eco_vascular_comentario'],
+  ['res_higado_graso', 'res_higado_comentario'],
+];
+const IDS_COMENTARIO_ECO = new Set(PARES_RADIO_COMENTARIO_ECO.map(([, id]) => id));
+const NOMBRES_RADIO_COMENTARIO_ECO = new Set(PARES_RADIO_COMENTARIO_ECO.map(([name]) => name));
+
+function esControlDentroDeDetallesCondicionales(el) {
+  return Boolean(
+    el && (
+      (el.id && IDS_COMENTARIO_ECO.has(el.id)) ||
+      (el.closest && (
+        el.closest('.condition-details') ||
+        el.closest('#bloque_ac_resultado') ||
+        el.closest('#bloque_campos_analisis_clinicos')
+      ))
+    )
+  );
+}
+
+// Bloquea y limpia el Comentario cuando la ecografía (15, 16, 17) está sin responder (∅); lo habilita en Sí o No
+function sincronizarComentariosEcografia() {
+  const form = document.getElementById('ehrCleanForm');
+  if (!form) return;
+  const soloLectura = Boolean(window.CLINICAL_ACCESS && window.CLINICAL_ACCESS.change === false);
+  PARES_RADIO_COMENTARIO_ECO.forEach(([radioName, commentId]) => {
+    const radios = form.elements[radioName];
+    const commentEl = document.getElementById(commentId);
+    if (!radios || !commentEl) return;
+    const checked = Array.from(radios).find(r => r.checked);
+    const val = checked ? checked.value.trim() : '';
+    const respondido = (val !== '');
+    commentEl.disabled = !respondido || soloLectura;
+    if (!respondido) {
+      commentEl.value = '';
+      commentEl.style.opacity = '0.45';
+      commentEl.style.pointerEvents = 'none';
+      commentEl.style.backgroundColor = '#f1f5f9';
+      commentEl.setAttribute('tabindex', '-1');
+      commentEl.setAttribute('placeholder', 'Responda Sí o No para agregar un comentario');
+    } else {
+      commentEl.style.opacity = '1';
+      commentEl.style.pointerEvents = 'auto';
+      commentEl.style.backgroundColor = '';
+      commentEl.removeAttribute('tabindex');
+      commentEl.removeAttribute('placeholder');
+    }
+  });
+}
+window.sincronizarComentariosEcografia = sincronizarComentariosEcografia;
+
+// Bloquea o habilita Resultado y todos los campos de 5.2 Análisis Clínicos según Prueba realizada (ac_prueba)
+function sincronizarEstadoAnalisisClinicos() {
+  const form = document.getElementById('ehrCleanForm');
+  if (!form) return;
+  const radiosPrueba = form.elements['ac_prueba'];
+  if (!radiosPrueba) return;
+  const checked = Array.from(radiosPrueba).find(r => r.checked);
+  const val = checked ? checked.value : '';
+  const realizada = (val === 'Si');
+  const explicitamenteNo = (val === 'No');
+
+  const bloqueRes = document.getElementById('bloque_ac_resultado');
+  if (bloqueRes) {
+    bloqueRes.style.display = realizada ? 'flex' : 'none';
+    bloqueRes.querySelectorAll('input, button').forEach(el => {
+      el.disabled = !realizada;
+      if (!realizada && el.type === 'radio') {
+        el.checked = (el.dataset.threeState !== undefined && el.value === '');
+      }
+    });
+  }
+
+  const bloqueLab = document.getElementById('bloque_campos_analisis_clinicos');
+  if (bloqueLab) {
+    bloqueLab.style.opacity = realizada ? '1' : '0.45';
+    bloqueLab.style.pointerEvents = realizada ? 'auto' : 'none';
+    bloqueLab.querySelectorAll('input, select, textarea').forEach(ctrl => {
+      ctrl.disabled = !realizada;
+      if (!realizada) {
+        ctrl.setAttribute('tabindex', '-1');
+        if (explicitamenteNo) {
+          ctrl.value = '';
+        }
+      } else {
+        ctrl.removeAttribute('tabindex');
+      }
+    });
+  }
+}
+window.sincronizarEstadoAnalisisClinicos = sincronizarEstadoAnalisisClinicos;
+
 // RESTAURAR FICHA CLÍNICA DESDE OBJETO OBTENIDO DE LA BASE DE DATOS
 function restaurarFichaDesdeObjeto(datos) {
   if (!datos) return;
@@ -1236,25 +1371,55 @@ function restaurarFichaDesdeObjeto(datos) {
   inicializarRespuestasVacias();
   form.querySelectorAll('input[data-three-state]').forEach(input => {
     input.checked = input.type === 'radio' && input.value === '';
-    if (input.type === 'checkbox') { input.dataset.answer = ''; input._answerSelect.value = ''; }
+    if (input.type === 'checkbox') {
+      input.dataset.answer = '';
+      input._answerSelect.value = '';
+      const stateCard = input.closest('.rose-zone-card, .family-item-row, .cancer-type-card');
+      if (stateCard) stateCard.classList.remove('selected-yes', 'selected-no');
+    }
   });
+  form.querySelectorAll('input[type="checkbox"][name]:not([data-three-state])').forEach(chk => {
+    chk.checked = false;
+    if (chk.id === 'cancer_otro') {
+      const det = document.getElementById('cancer_otro_detalle');
+      if (det) det.style.display = 'none';
+    }
+  });
+  form.querySelectorAll('.condition-row[id]').forEach(row => {
+    if (row.querySelector('.condition-details')) {
+      toggleCondition(row.id, false);
+    }
+  });
+
   // Inicializar selectores en cascada antes de iterar campos
+  const camposCascadaYaAplicados = new Set(['f_universidad', 'f_facultad']);
   const universidad = window.CARDIO_UNEMI_ONLY
     ? (typeof obtenerInstitucionPredeterminada === 'function' ? obtenerInstitucionPredeterminada() : '')
-    : (datos.f_universidad || '');
+    : (datos.f_universidad || document.getElementById('f_universidad')?.value || '');
   const universidadSelect = document.getElementById('f_universidad');
   if (universidadSelect) universidadSelect.value = universidad;
   onUniversidadChange(universidad, datos.f_facultad);
-  if (datos.f_provincia_nac) {
-    if (document.getElementById('f_provincia_nac')) document.getElementById('f_provincia_nac').value = datos.f_provincia_nac;
-    onProvinciaNacChange(datos.f_provincia_nac, datos.f_municipio);
-    if (datos.f_provincia_nac === 'EXTRANJERO' && typeof toggleProvinciaExtranjera === 'function') {
+
+  if (datos.f_provincia_nac || datos.f_municipio) {
+    const provNacNorm = _normalizarClaveProvincia(
+      datos.f_provincia_nac || document.getElementById('f_provincia_nac')?.value || 'GUAYAS'
+    ) || 'GUAYAS';
+    if (document.getElementById('f_provincia_nac')) document.getElementById('f_provincia_nac').value = provNacNorm;
+    onProvinciaNacChange(provNacNorm, datos.f_municipio);
+    if (provNacNorm === 'EXTRANJERO' && typeof toggleProvinciaExtranjera === 'function') {
       toggleProvinciaExtranjera();
     }
+    camposCascadaYaAplicados.add('f_provincia_nac');
+    camposCascadaYaAplicados.add('f_municipio');
   }
-  if (datos.f_provincia) {
-    if (document.getElementById('f_provincia')) document.getElementById('f_provincia').value = datos.f_provincia;
-    onProvinciaResidenciaChange(datos.f_provincia, datos.f_ciudad);
+  if (datos.f_provincia || datos.f_ciudad) {
+    const provResNorm = _normalizarClaveProvincia(
+      datos.f_provincia || document.getElementById('f_provincia')?.value || 'GUAYAS'
+    ) || 'GUAYAS';
+    if (document.getElementById('f_provincia')) document.getElementById('f_provincia').value = provResNorm;
+    onProvinciaResidenciaChange(provResNorm, datos.f_ciudad);
+    camposCascadaYaAplicados.add('f_provincia');
+    camposCascadaYaAplicados.add('f_ciudad');
   }
   if (datos.f_visita && document.getElementById('f_visita')) {
     document.getElementById('f_visita').value = datos.f_visita;
@@ -1272,10 +1437,15 @@ function restaurarFichaDesdeObjeto(datos) {
   const camposSensibles = ['f_nombre', 'f_apellido1', 'f_apellido2', 'f_cedula', 'f_telefono', 'f_correo'];
   const privacidad = typeof esModoPrivacidadActivo === 'function' && esModoPrivacidadActivo();
 
+  // Restauración en 2 fases:
+  // Fase 1: controles principales (fuera de .condition-details), que abren y habilitan sus bloques condicionales.
+  // Fase 2: sub-controles dentro de .condition-details, sin colapsar ni reiniciar su fila padre.
+  const clavesPrincipales = [];
+  const clavesSubordinadas = [];
+
   Object.keys(datos).forEach(key => {
-    if (privacidad && camposSensibles.includes(key)) {
-      return;
-    }
+    if (camposCascadaYaAplicados.has(key)) return;
+    if (privacidad && camposSensibles.includes(key)) return;
     const val = datos[key];
     if (val === null || val === undefined || val === '') return;
 
@@ -1284,57 +1454,63 @@ function restaurarFichaDesdeObjeto(datos) {
       elements = document.getElementById(key);
       if (!elements) return;
     }
+    const isRadioList = (elements instanceof RadioNodeList) || (elements.length && elements.tagName !== 'SELECT' && elements[0] && elements[0].type === 'radio');
+    const sample = isRadioList ? elements[0] : elements;
+    const inDetails = esControlDentroDeDetallesCondicionales(sample);
+    const entry = { key, val, elements, isRadioList, inDetails };
+    if (inDetails) {
+      clavesSubordinadas.push(entry);
+    } else {
+      clavesPrincipales.push(entry);
+    }
+  });
 
-    if (elements instanceof RadioNodeList || (elements.length && elements[0].type === 'radio')) {
+  const aplicarEntrada = ({ key, val, elements, isRadioList, inDetails }) => {
+    if (isRadioList) {
       const vNorm = String(val).toLowerCase().trim();
-      let matched = false;
+      let matchedRadio = null;
       for (let i = 0; i < elements.length; i++) {
         const rVal = elements[i].value.toLowerCase().trim();
         if (rVal === vNorm) {
           elements[i].checked = true;
-          if (elements[i].onchange) elements[i].onchange();
-          matched = true;
+          matchedRadio = elements[i];
           break;
         }
       }
-      if (!matched) {
+      if (!matchedRadio) {
         const isSi = (vNorm === 'si' || vNorm === 'sí' || vNorm.startsWith('si') || vNorm.startsWith('sí') || vNorm === '1' || vNorm === 'true');
         const isNo = (vNorm === 'no' || vNorm.startsWith('no') || vNorm === '0' || vNorm === 'false');
         const isNormal = (vNorm === 'normal' || vNorm === 'normales' || vNorm.startsWith('normal'));
         const isAlterada = (vNorm === 'alterada' || vNorm === 'alteradas' || vNorm.startsWith('alterad'));
         for (let i = 0; i < elements.length; i++) {
           const rVal = elements[i].value.toLowerCase().trim();
-          if ((isSi && (rVal === 'si' || rVal === 'sí')) || 
+          if ((isSi && (rVal === 'si' || rVal === 'sí')) ||
               (isNo && rVal === 'no') ||
               (isNormal && (rVal === 'normal' || rVal === 'normales')) ||
               (isAlterada && (rVal === 'alterada' || rVal === 'alteradas'))) {
             elements[i].checked = true;
-            if (elements[i].onchange) elements[i].onchange();
-            matched = true;
+            matchedRadio = elements[i];
             break;
           }
         }
       }
-      // Sincronizar visibilidad de contenedor condicional si corresponde
-      if (matched) {
-        for (let i = 0; i < elements.length; i++) {
-          if (elements[i].checked) {
-            const row = elements[i].closest('.condition-row');
-            if (row && row.id) {
-              const hasDetails = row.querySelector('.condition-details');
-              if (!hasDetails) {
-                row.classList.remove('active-yes');
-              } else if (typeof elements[i].onchange === 'function') {
-                elements[i].onchange();
-              } else {
-                const rVal = elements[i].value.toLowerCase().trim();
-                const isYes = (rVal === 'si' || rVal === 'sí' || rVal === 'alterada' || rVal === 'alteradas');
-                const isNot = (rVal === 'no' || rVal === 'normal' || rVal === 'normales');
-                if (isYes) {
-                  toggleCondition(row.id, true);
-                } else if (isNot) {
-                  toggleCondition(row.id, false);
-                }
+      if (matchedRadio) {
+        if (typeof matchedRadio.onchange === 'function') {
+          matchedRadio.onchange();
+        } else if (!inDetails) {
+          const row = matchedRadio.closest('.condition-row');
+          if (row && row.id) {
+            const hasDetails = row.querySelector('.condition-details');
+            if (!hasDetails) {
+              row.classList.remove('active-yes');
+            } else {
+              const rVal = matchedRadio.value.toLowerCase().trim();
+              const isYes = (rVal === 'si' || rVal === 'sí' || rVal === 'alterada' || rVal === 'alteradas');
+              const isNot = (rVal === 'no' || rVal === 'normal' || rVal === 'normales');
+              if (isYes) {
+                toggleCondition(row.id, true);
+              } else if (isNot) {
+                toggleCondition(row.id, false);
               }
             }
           }
@@ -1355,27 +1531,26 @@ function restaurarFichaDesdeObjeto(datos) {
           }
         }
       }
-      if (elements.onchange) elements.onchange();
+      if (elements.onchange && key !== 'tabaco_frecuencia') elements.onchange();
     } else if (elements.type === 'checkbox') {
       const vLower = String(val).toLowerCase().trim();
       if (elements.dataset.threeState !== undefined) {
         const answered = val !== null && val !== '' && val !== undefined;
-        const yes = answered && ['1', 'true', 'si', 's\u00ed'].includes(vLower);
-        elements.dataset.answer = answered ? (yes ? elements.value : '0') : '';
+        const yes = answered && ['1', 'true', 'si', 's\u00ed', 'on'].includes(vLower);
+        const posVal = (elements.value && elements.value.toLowerCase() !== 'on') ? elements.value : '1';
+        elements.dataset.answer = answered ? (yes ? posVal : '0') : '';
         elements._answerSelect.value = answered ? (yes ? '1' : '0') : '';
-        const card = elements.closest('.rose-zone-card');
-        if (card) {
-          card.classList.toggle('selected-yes', answered && yes);
-          card.classList.toggle('selected-no', answered && !yes);
-        }
-        const famRow = elements.closest('.family-item-row');
-        if (famRow) {
-          famRow.classList.toggle('selected-yes', answered && yes);
-          famRow.classList.toggle('selected-no', answered && !yes);
+        const stateCard = elements.closest('.rose-zone-card, .family-item-row, .cancer-type-card');
+        if (stateCard) {
+          stateCard.classList.toggle('selected-yes', answered && yes);
+          stateCard.classList.toggle('selected-no', answered && !yes);
         }
       }
-      elements.checked = (val === '1' || val === 1 || val === true || vLower === 'si' || vLower === 'sí' || vLower === elements.value.toLowerCase());
-      if (elements.onchange) elements.onchange();
+      const isChecked = (val === '1' || val === 1 || val === true || vLower === 'si' || vLower === 'sí' || vLower === 'on' || vLower === elements.value.toLowerCase());
+      elements.checked = isChecked;
+      if (elements.onchange && (isChecked || elements.id === 'cancer_otro')) {
+        elements.onchange();
+      }
     } else if ('value' in elements) {
       if (elements.type === 'number' && typeof val === 'string' && isNaN(Number(val))) {
         const m = val.match(/-?\d+(?:\.\d+)?/);
@@ -1383,10 +1558,17 @@ function restaurarFichaDesdeObjeto(datos) {
       } else {
         elements.value = val;
       }
-      if (elements.oninput) elements.oninput();
-      if (elements.onchange) elements.onchange();
+      if (elements.oninput && key !== 'tabaco_cantidad') elements.oninput();
+      if (elements.onchange && key !== 'tabaco_cantidad') elements.onchange();
     }
-  });
+  };
+
+  clavesPrincipales.forEach(aplicarEntrada);
+  sincronizarComentariosEcografia();
+  clavesSubordinadas.forEach(aplicarEntrada);
+  sincronizarCancerOtroDetalle();
+  sincronizarEstadoAnalisisClinicos();
+  sincronizarComentariosEcografia();
 
   calcIMC();
   calcPredimed();
@@ -3077,6 +3259,39 @@ if (document.readyState === 'loading') {
 }
 
 
+// Sub-opciones condicionales donde no debe mostrarse el botón visual ∅.
+const RADIOS_SIN_BOTON_NULL = new Set([
+  'r_hta_trat',
+  'r_dislip_trat',
+  'hc_revasc_tipo',
+  'mapa_resultado',
+  'hc_valvulopatia_operado',
+  'holter_resultado',
+  'r_irc_tipo',
+  'ecg_t_simetrica',
+  'ecg_t_asimetrica',
+]);
+
+// Exclusión mutua en 25.- T negativa: si es simétrica no puede ser asimétrica y viceversa.
+function sincronizarMorfologiaTNegativa(origen, valor) {
+  const form = document.getElementById('ehrCleanForm');
+  if (!form) return;
+  const contraria = origen === 'simetrica' ? 'ecg_t_asimetrica' : 'ecg_t_simetrica';
+  let valorContrario = null;
+  if (valor === 'Si') {
+    valorContrario = 'No';
+  } else if (valor === 'No' && escuchandoCambiosFormulario) {
+    valorContrario = 'Si';
+  }
+  if (!valorContrario) return;
+  const radiosContrarios = form.elements[contraria];
+  if (!radiosContrarios) return;
+  Array.from(radiosContrarios).forEach(r => {
+    if (r.value === valorContrario) r.checked = true;
+  });
+}
+window.sincronizarMorfologiaTNegativa = sincronizarMorfologiaTNegativa;
+
 // Keep the original radio values and checkbox encoding; add an explicit empty choice.
 function inicializarRespuestasVacias() {
   const form = document.getElementById('ehrCleanForm');
@@ -3094,20 +3309,30 @@ function inicializarRespuestasVacias() {
     empty.dataset.threeState = ''; empty.checked = true; empty.defaultChecked = true;
     empty.hidden = true;
     empty.addEventListener('change', () => {
-      const row = radios[0].closest('.condition-row');
-      if (row?.id) toggleCondition(row.id, false);
+      if (!esControlDentroDeDetallesCondicionales(radios[0])) {
+        const row = radios[0].closest('.condition-row');
+        if (row?.id) toggleCondition(row.id, false);
+      }
       if (radios[0].name === 'r_tabaco' && typeof setEstadoTabaquismo === 'function') {
         setEstadoTabaquismo(null);
+      }
+      if (radios[0].name === 'ac_prueba' && typeof sincronizarEstadoAnalisisClinicos === 'function') {
+        sincronizarEstadoAnalisisClinicos();
+      }
+      if (NOMBRES_RADIO_COMENTARIO_ECO.has(radios[0].name) && typeof sincronizarComentariosEcografia === 'function') {
+        sincronizarComentariosEcografia();
       }
       actualizarEstadoBotonesNull(form);
     });
     radios[0].closest('label').parentNode.append(empty);
-    const reset = crearBotonSinRespuesta(radios[0].name, () => {
-      empty.checked = true;
-      empty.dispatchEvent(new Event('change', { bubbles: true }));
-      actualizarEstadoBotonesNull(form);
-    });
-    empty.after(reset);
+    if (!RADIOS_SIN_BOTON_NULL.has(radios[0].name)) {
+      const reset = crearBotonSinRespuesta(radios[0].name, () => {
+        empty.checked = true;
+        empty.dispatchEvent(new Event('change', { bubbles: true }));
+        actualizarEstadoBotonesNull(form);
+      });
+      empty.after(reset);
+    }
   });
   form.querySelectorAll('input[type="checkbox"][name]').forEach(input => {
     if (input.dataset.threeState !== undefined) return;
@@ -3124,11 +3349,14 @@ function inicializarRespuestasVacias() {
     input.dataset.threeState = ''; input.dataset.answer = ''; input.checked = false;
     const isRoseZona = input.name.startsWith('rose_zona_');
     const isFamily = input.name.startsWith('ant_padre_') || input.name.startsWith('ant_madre_');
+    const isCancer = input.name.startsWith('cancer_');
     const select = document.createElement('select');
     if (isRoseZona) {
       select.className = 'form-select rose-zona-select';
     } else if (isFamily) {
       select.className = 'form-select family-select';
+    } else if (isCancer) {
+      select.className = 'form-select cancer-type-select';
     } else {
       select.className = 'form-select form-select-sm';
     }
@@ -3138,26 +3366,21 @@ function inicializarRespuestasVacias() {
     });
     input.hidden = true; input._answerSelect = select; input.after(select);
     select.addEventListener('change', () => {
-      input.dataset.answer = select.value === '1' ? input.value : select.value;
+      const positiveVal = (input.value && input.value.toLowerCase() !== 'on') ? input.value : '1';
+      input.dataset.answer = select.value === '1' ? positiveVal : select.value;
       input.checked = select.value === '1';
       if (input.onchange) input.onchange();
       actualizarEstadoBotonesNull(form);
-      if (isRoseZona) {
-        const card = input.closest('.rose-zone-card');
-        if (card) {
-          card.classList.toggle('selected-yes', select.value === '1');
-          card.classList.toggle('selected-no', select.value === '0');
-        }
-      } else if (isFamily) {
-        const row = input.closest('.family-item-row');
-        if (row) {
-          row.classList.toggle('selected-yes', select.value === '1');
-          row.classList.toggle('selected-no', select.value === '0');
+      if (isRoseZona || isFamily || isCancer) {
+        const stateCard = input.closest('.rose-zone-card, .family-item-row, .cancer-type-card');
+        if (stateCard) {
+          stateCard.classList.toggle('selected-yes', select.value === '1');
+          stateCard.classList.toggle('selected-no', select.value === '0');
         }
       }
     });
-    // For rose_zona and family antecedents, do NOT append the null reset button
-    if (!isRoseZona && !isFamily) {
+    // For rose_zona, family antecedents, and cancer type cards, do NOT append the null reset button
+    if (!isRoseZona && !isFamily && !isCancer) {
       const reset = crearBotonSinRespuesta(input.name, () => {
         select.value = '';
         select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -3223,5 +3446,17 @@ function serializarRespuestasVacias(form, formData) {
       formData.set(input.name, input.disabled ? '' : input.dataset.answer || '');
     }
   });
-
+  form.querySelectorAll('input[type="checkbox"][name]:not([data-three-state])').forEach(chk => {
+    if (chk.disabled || !chk.checked) {
+      formData.set(chk.name, '');
+    } else {
+      const posVal = (chk.value && chk.value.toLowerCase() !== 'on') ? chk.value : '1';
+      formData.set(chk.name, posVal);
+    }
+  });
+  form.querySelectorAll('.condition-details input[name]:not([type="radio"]):not([type="checkbox"]), .condition-details select[name], .condition-details textarea[name], #bloque_campos_analisis_clinicos input[name], #bloque_campos_analisis_clinicos select[name], #bloque_campos_analisis_clinicos textarea[name], #res_eco_comentario, #res_eco_vascular_comentario, #res_higado_comentario').forEach(ctrl => {
+    if (ctrl.disabled) {
+      formData.set(ctrl.name, '');
+    }
+  });
 }

@@ -275,11 +275,11 @@
                 <span class="field-label">Complejos:</span>
                 <input type="text" class="form-input" id="ecg_t_negativa_complejos" name="ecg_t_negativa_complejos" style="width: 160px;" placeholder="Complejos...">
                 <span class="field-label" style="margin-left: 8px;">Simétrica:</span>
-                <label class="field-label"><input type="radio" name="ecg_t_simetrica" value="Si"> Sí</label>
-                <label class="field-label"><input type="radio" name="ecg_t_simetrica" value="No"> No</label>
+                <label class="field-label"><input type="radio" name="ecg_t_simetrica" value="Si" onchange="sincronizarMorfologiaTNegativa('simetrica', this.value)"> Sí</label>
+                <label class="field-label"><input type="radio" name="ecg_t_simetrica" value="No" onchange="sincronizarMorfologiaTNegativa('simetrica', this.value)"> No</label>
                 <span class="field-label" style="margin-left: 8px;">Asimétrica:</span>
-                <label class="field-label"><input type="radio" name="ecg_t_asimetrica" value="Si"> Sí</label>
-                <label class="field-label"><input type="radio" name="ecg_t_asimetrica" value="No"> No</label>
+                <label class="field-label"><input type="radio" name="ecg_t_asimetrica" value="Si" onchange="sincronizarMorfologiaTNegativa('asimetrica', this.value)"> Sí</label>
+                <label class="field-label"><input type="radio" name="ecg_t_asimetrica" value="No" onchange="sincronizarMorfologiaTNegativa('asimetrica', this.value)"> No</label>
               </div>
             </div>
 
@@ -348,23 +348,26 @@
             </div>
             <div class="card-body">
 
-            <div class="condition-row" style="margin-bottom: 16px;">
+            <div class="condition-row" id="row_ac_prueba" style="margin-bottom: 16px;">
               <div class="condition-header">
                 <span class="condition-title">Prueba realizada:</span>
-                <div style="display:flex; gap:16px; align-items:center;">
+                <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
                   <div class="toggle-pills">
-                    <label><input type="radio" name="ac_prueba" value="No"> No</label>
-                    <label class="yes"><input type="radio" name="ac_prueba" value="Si"> Sí</label>
+                    <label><input type="radio" name="ac_prueba" value="No" onchange="sincronizarEstadoAnalisisClinicos()"> No</label>
+                    <label class="yes"><input type="radio" name="ac_prueba" value="Si" onchange="sincronizarEstadoAnalisisClinicos()"> Sí</label>
                   </div>
-                  <span class="field-label">Resultado:</span>
-                  <div class="toggle-pills">
-                    <label><input type="radio" name="ac_resultado" value="Normal"> Normal</label>
-                    <label><input type="radio" name="ac_resultado" value="Alterada"> Alterada</label>
+                  <div id="bloque_ac_resultado" style="display:flex; gap:10px; align-items:center;">
+                    <span class="field-label">Resultado:</span>
+                    <div class="toggle-pills">
+                      <label><input type="radio" name="ac_resultado" value="Normal"> Normal</label>
+                      <label><input type="radio" name="ac_resultado" value="Alterada"> Alterada</label>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
+            <div id="bloque_campos_analisis_clinicos">
             <div class="sub-section-header">Hemograma</div>
             <div class="grid form-grid-4" style="margin-bottom: 16px;">
               <div class="form-field">
@@ -596,6 +599,7 @@
               <label class="field-label">Comentario de los Análisis Clínicos</label>
               <input type="text" class="form-input" id="comentario_analisis" placeholder="Observaciones generales de los análisis clínicos..." name="comentario_analisis">
             </div>
+            </div>
 
             </div>
           </div>
@@ -640,19 +644,18 @@
             </div>
             <div class="card-body">
 
-            <div class="condition-row" style="margin-bottom: 10px;">
+            <div class="condition-row" id="row_peri_derrame" style="margin-bottom: 10px;">
               <div class="condition-header">
                 <span class="condition-title">1.- Derrame pericárdico:</span>
                 <div class="toggle-pills">
-                  <label><input type="radio" name="peri_derrame" value="No"> No</label>
-                  <label class="yes"><input type="radio" name="peri_derrame" value="Si"> Sí</label>
+                  <label><input type="radio" name="peri_derrame" value="No" onchange="toggleCondition('row_peri_derrame', false)"> No</label>
+                  <label class="yes"><input type="radio" name="peri_derrame" value="Si" onchange="toggleCondition('row_peri_derrame', true)"> Sí</label>
                 </div>
               </div>
-            </div>
-
-            <div class="form-field">
-              <label class="field-label">2.- Grosor derrame pericárdico <small>(&lt;1cm leve, &gt;1cm moderado, &gt;2cm severo)</small></label>
-              <input type="number" class="form-input" id="ip_ancho_chorro" name="ip_ancho_chorro" style="max-width: 160px;" step="0.1" min="0" placeholder="cm">
+              <div class="condition-details">
+                <span class="field-label">2.- Grosor derrame pericárdico <small>(&lt;1cm leve, &gt;1cm moderado, &gt;2cm severo)</small>:</span>
+                <input type="number" class="form-input" id="ip_ancho_chorro" name="ip_ancho_chorro" style="max-width: 140px;" step="0.1" min="0" placeholder="cm">
+              </div>
             </div>
 
             </div>
@@ -837,8 +840,8 @@
               <div class="condition-header">
                 <span class="condition-title">15.- Ecocardiografía Normal:</span>
                 <div class="toggle-pills">
-                  <label><input type="radio" name="res_eco_normal" value="No"> No</label>
-                  <label class="yes"><input type="radio" name="res_eco_normal" value="Si"> Sí</label>
+                  <label><input type="radio" name="res_eco_normal" value="No" onchange="sincronizarComentariosEcografia()"> No</label>
+                  <label class="yes"><input type="radio" name="res_eco_normal" value="Si" onchange="sincronizarComentariosEcografia()"> Sí</label>
                 </div>
               </div>
               <div style="display:flex; flex-direction:column; gap:5px;">
@@ -851,8 +854,8 @@
               <div class="condition-header">
                 <span class="condition-title">16.- Ecografía Vascular Normal:</span>
                 <div class="toggle-pills">
-                  <label><input type="radio" name="res_eco_vascular" value="No"> No</label>
-                  <label class="yes"><input type="radio" name="res_eco_vascular" value="Si"> Sí</label>
+                  <label><input type="radio" name="res_eco_vascular" value="No" onchange="sincronizarComentariosEcografia()"> No</label>
+                  <label class="yes"><input type="radio" name="res_eco_vascular" value="Si" onchange="sincronizarComentariosEcografia()"> Sí</label>
                 </div>
               </div>
               <div style="display:flex; flex-direction:column; gap:5px;">
@@ -865,8 +868,8 @@
               <div class="condition-header">
                 <span class="condition-title">17.- Ecografía Digestiva. Hígado Graso:</span>
                 <div class="toggle-pills">
-                  <label><input type="radio" name="res_higado_graso" value="No"> No</label>
-                  <label class="yes"><input type="radio" name="res_higado_graso" value="Si"> Sí</label>
+                  <label><input type="radio" name="res_higado_graso" value="No" onchange="sincronizarComentariosEcografia()"> No</label>
+                  <label class="yes"><input type="radio" name="res_higado_graso" value="Si" onchange="sincronizarComentariosEcografia()"> Sí</label>
                 </div>
               </div>
               <div style="display:flex; flex-direction:column; gap:5px;">

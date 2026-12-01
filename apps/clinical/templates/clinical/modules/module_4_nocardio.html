@@ -36,7 +36,7 @@
               </div>
             </div>
 
-                        <!-- 2. Historia de cáncer (Actualizado Cuestionario UNEMI 2026) -->
+            <!-- 2. Historia de cáncer (Actualizado Cuestionario UNEMI 2026) -->
             <div class="condition-row" id="row_nc_cancer" style="margin-bottom: 12px;">
               <div class="condition-header">
                 <span class="condition-title">2.- Historia de cáncer:</span>
@@ -46,28 +46,33 @@
                 </div>
               </div>
               <div class="condition-details flex-col" id="details_nc_cancer">
-                <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
-                  <span class="field-label" style="font-weight: 600;">Tipo de cáncer:</span>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_pulmon" id="cancer_pulmon" value="1"> Pulmón</label>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_prostata" id="cancer_prostata" value="1"> Próstata</label>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_colon" id="cancer_colon" value="1"> Colon</label>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_mama" id="cancer_mama" value="1"> Mama</label>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_vejiga" id="cancer_vejiga" value="1"> Vejiga</label>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_utero" id="cancer_utero" value="1"> Útero</label>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_ovario" id="cancer_ovario" value="1"> Ovario</label>
-                  <label class="field-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="cancer_otro" id="cancer_otro" value="1" onchange="document.getElementById('cancer_otro_detalle').style.display = this.checked ? 'inline-block' : 'none'"> Otro:</label>
-                  <input type="text" class="form-input" id="cancer_otro_detalle" name="cancer_otro_detalle" style="display:none; width: 140px;" placeholder="Especificar...">
+                <div class="cancer-section-block">
+                  <span class="cancer-section-label">Tipo de cáncer:</span>
+                  <div class="cancer-types-grid">
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Pulmón</span><input type="checkbox" name="cancer_pulmon" id="cancer_pulmon" value="1"></label>
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Próstata</span><input type="checkbox" name="cancer_prostata" id="cancer_prostata" value="1"></label>
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Colon</span><input type="checkbox" name="cancer_colon" id="cancer_colon" value="1"></label>
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Mama</span><input type="checkbox" name="cancer_mama" id="cancer_mama" value="1"></label>
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Vejiga</span><input type="checkbox" name="cancer_vejiga" id="cancer_vejiga" value="1"></label>
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Útero</span><input type="checkbox" name="cancer_utero" id="cancer_utero" value="1"></label>
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Ovario</span><input type="checkbox" name="cancer_ovario" id="cancer_ovario" value="1"></label>
+                    <label class="field-label cancer-type-card"><span class="cancer-type-name">Otro</span><input type="checkbox" name="cancer_otro" id="cancer_otro" value="1" onchange="sincronizarCancerOtroDetalle()"></label>
+                  </div>
+                  <div id="cancer_otro_detalle_wrap" class="cancer-otro-wrap" style="display: none;">
+                    <label class="field-label" for="cancer_otro_detalle" style="margin: 0; font-weight: 600; white-space: nowrap;">Especificar otro tipo:</label>
+                    <input type="text" class="form-input" id="cancer_otro_detalle" name="cancer_otro_detalle" style="flex: 1; min-width: 200px;" placeholder="Indique el tipo de cáncer...">
+                  </div>
                 </div>
-                <div style="display: flex; gap: 24px; align-items: center; flex-wrap: wrap; padding-top: 4px; border-top: 1px dashed #e2e8f0;">
-                  <div style="display: flex; gap: 10px; align-items: center;">
-                    <span class="field-label">¿Recibió Qt (Quimioterapia)?:</span>
+                <div class="cancer-treatments-grid">
+                  <div class="cancer-treatment-card">
+                    <span class="field-label" style="margin: 0; font-weight: 600;">¿Recibió Qt (Quimioterapia)?:</span>
                     <div class="toggle-pills">
                       <label><input type="radio" name="cancer_qt" value="No"> No</label>
                       <label class="yes"><input type="radio" name="cancer_qt" value="Si"> Sí</label>
                     </div>
                   </div>
-                  <div style="display: flex; gap: 10px; align-items: center;">
-                    <span class="field-label">¿Recibió RT (Radioterapia)?:</span>
+                  <div class="cancer-treatment-card">
+                    <span class="field-label" style="margin: 0; font-weight: 600;">¿Recibió RT (Radioterapia)?:</span>
                     <div class="toggle-pills">
                       <label><input type="radio" name="cancer_rt" value="No"> No</label>
                       <label class="yes"><input type="radio" name="cancer_rt" value="Si"> Sí</label>
@@ -319,15 +324,15 @@
                 </g>
               </svg>
               <div class="rose-zones-grid" id="rose_zones_grid">
-                <label class="field-label rose-zone-card" id="card_rose_zona_1"><span class="rose-zone-name">Zona 1</span><input type="checkbox" name="rose_zona_1"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_2"><span class="rose-zone-name">Zona 2</span><input type="checkbox" name="rose_zona_2"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_3"><span class="rose-zone-name">Zona 3</span><input type="checkbox" name="rose_zona_3"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_4"><span class="rose-zone-name">Zona 4</span><input type="checkbox" name="rose_zona_4"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_5"><span class="rose-zone-name">Zona 5</span><input type="checkbox" name="rose_zona_5"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_6"><span class="rose-zone-name">Zona 6</span><input type="checkbox" name="rose_zona_6"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_7"><span class="rose-zone-name">Zona 7</span><input type="checkbox" name="rose_zona_7"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_8"><span class="rose-zone-name">Zona 8</span><input type="checkbox" name="rose_zona_8"></label>
-                <label class="field-label rose-zone-card" id="card_rose_zona_9"><span class="rose-zone-name">Zona 9</span><input type="checkbox" name="rose_zona_9"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_1"><span class="rose-zone-name">Zona 1</span><input type="checkbox" name="rose_zona_1" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_2"><span class="rose-zone-name">Zona 2</span><input type="checkbox" name="rose_zona_2" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_3"><span class="rose-zone-name">Zona 3</span><input type="checkbox" name="rose_zona_3" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_4"><span class="rose-zone-name">Zona 4</span><input type="checkbox" name="rose_zona_4" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_5"><span class="rose-zone-name">Zona 5</span><input type="checkbox" name="rose_zona_5" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_6"><span class="rose-zone-name">Zona 6</span><input type="checkbox" name="rose_zona_6" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_7"><span class="rose-zone-name">Zona 7</span><input type="checkbox" name="rose_zona_7" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_8"><span class="rose-zone-name">Zona 8</span><input type="checkbox" name="rose_zona_8" value="1"></label>
+                <label class="field-label rose-zone-card" id="card_rose_zona_9"><span class="rose-zone-name">Zona 9</span><input type="checkbox" name="rose_zona_9" value="1"></label>
               </div>
             </div>
 
@@ -351,24 +356,14 @@
               </div>
             </div>
 
-            <div class="grid form-grid-2" style="margin-bottom: 10px;">
-              <div class="form-field">
-                <label class="field-label">5.- ¿Cuándo tiene dolor caminando, qué hace?</label>
-                <select class="form-select" id="rose_5" name="rose_5">
-                  <option value="">-- Seleccionar --</option>
-                  <option value="se_para">Se para</option>
-                  <option value="disminuye">Disminuye la marcha</option>
-                  <option value="continua">Continúa al mismo paso</option>
-                </select>
-              </div>
-              <div class="form-field">
-                <label class="field-label">7.- ¿En cuánto tiempo desaparece?</label>
-                <select class="form-select" id="rose_7" name="rose_7">
-                  <option value="">-- Seleccionar --</option>
-                  <option value="10_o_menos">10 minutos o menos</option>
-                  <option value="mas_10">Más de 10 minutos</option>
-                </select>
-              </div>
+            <div class="form-field" style="margin-bottom: 10px;">
+              <label class="field-label">5.- ¿Cuándo tiene dolor caminando, qué hace?</label>
+              <select class="form-select" id="rose_5" name="rose_5">
+                <option value="">-- Seleccionar --</option>
+                <option value="se_para">Se para</option>
+                <option value="disminuye">Disminuye la marcha</option>
+                <option value="continua">Continúa al mismo paso</option>
+              </select>
             </div>
 
             <div class="condition-row" style="margin-bottom: 10px;">
@@ -379,6 +374,15 @@
                   <label class="yes"><input type="radio" name="rose_6" value="Si"> Sí</label>
                 </div>
               </div>
+            </div>
+
+            <div class="form-field" style="margin-bottom: 10px;">
+              <label class="field-label">7.- ¿En cuánto tiempo desaparece?</label>
+              <select class="form-select" id="rose_7" name="rose_7">
+                <option value="">-- Seleccionar --</option>
+                <option value="10_o_menos">10 minutos o menos</option>
+                <option value="mas_10">Más de 10 minutos</option>
+              </select>
             </div>
 
             <div class="condition-row" style="background:var(--color-ice-blue); border-color:var(--color-primary-blue);">

@@ -25,7 +25,7 @@ def nullable_bool(value):
         return None
     text = str(value).strip().lower()
     if (
-        text in ('no', 'false', '0', '0.0', 'negativo', 'sin', 'ninguno', 'ninguna')
+        text in ('no', 'false', '0', '0.0', 'negativo', 'sin', 'ninguno', 'ninguna', 'off')
         or re.match(r'^(no|false|0(\.0)?|ningun[oa]s?|sin)\b', text)
         or text.startswith((
             'no tiene', 'no presenta', 'no realiza', 'no consume',
@@ -35,7 +35,7 @@ def nullable_bool(value):
     ):
         return False
     if (
-        text in ('si', 'sí', 'true', '1', '1.0', 'positivo')
+        text in ('si', 'sí', 'true', '1', '1.0', 'positivo', 'on')
         or re.match(r'^(s[ií]|true|1(\.0)?)\b', text, re.I)
         or text.startswith((
             'si ', 'sí ', 'si,', 'sí,', 'si em', 'si en', 'si realiza',
