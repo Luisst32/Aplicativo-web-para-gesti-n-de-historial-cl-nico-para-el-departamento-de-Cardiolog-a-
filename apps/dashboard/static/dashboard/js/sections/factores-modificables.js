@@ -258,7 +258,7 @@ function renderTabFactoresModificables() {
   vascularDataLabels.style = { ...vascularDataLabels.style, colors: ['#1e293b'] };
 
   const elVascular = document.getElementById('chart-mod-vasculopatia');
-  if (elVascular && dashboardHasChartData('chart-mod-vasculopatia', 'modVasc', vascularTotalValid)) {
+  if (elVascular && dashboardHasChartData('chart-mod-vasculopatia', 'modVascular', vascularTotalValid)) {
     const options = {
       chart: { type: 'bar', height: 360, toolbar: { show: false } },
       fill: { type: 'solid', opacity: 1 },

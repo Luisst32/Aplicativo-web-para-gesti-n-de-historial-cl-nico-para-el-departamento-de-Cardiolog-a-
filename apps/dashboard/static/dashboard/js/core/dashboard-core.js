@@ -432,6 +432,8 @@ function chartJsDonutDataLabels(minPct = 0.06) {
   };
 }
 
+let _switchTabResizeTimer = null;
+
 // Navegación entre pestañas temáticas
 function switchTab(tabId, element) {
   activeTabId = tabId;
@@ -451,6 +453,8 @@ function switchTab(tabId, element) {
   if (targetView) {
     targetView.classList.add('active');
     targetView.style.display = 'flex';
+    // Forzar cálculo síncrono de layout para que contenedores tengan dimensiones reales antes de renderizar
+    void targetView.offsetWidth;
   }
 
   // Actualizar título de vista activa
@@ -474,9 +478,18 @@ function switchTab(tabId, element) {
   updateActiveTabKPIs(tabId);
   renderTabCharts(tabId);
 
-  setTimeout(() => {
-    window.dispatchEvent(new Event('resize'));
-  }, 60);
+  if (_switchTabResizeTimer) {
+    clearTimeout(_switchTabResizeTimer);
+    _switchTabResizeTimer = null;
+  }
+  if (!window.__dashboardExportInProgress) {
+    _switchTabResizeTimer = setTimeout(() => {
+      _switchTabResizeTimer = null;
+      if (!window.__dashboardExportInProgress) {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }, 60);
+  }
 }
 
 // Inicialización del Dashboard

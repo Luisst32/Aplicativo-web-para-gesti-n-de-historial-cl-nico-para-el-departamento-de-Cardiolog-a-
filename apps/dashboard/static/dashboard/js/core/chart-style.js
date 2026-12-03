@@ -443,9 +443,18 @@ function dashboardPlaceApexLabels(chart) {
 
 function dashboardApexBarStyle(options, id) {
   const originalFormatter = options.dataLabels?.formatter;
+  const noAnimChart = {
+    ...options.chart,
+    animations: {
+      enabled: false,
+      dynamicAnimation: { enabled: false },
+      animateGradually: { enabled: false }
+    }
+  };
   if (['pie', 'donut'].includes(options.chart?.type)) {
     return {
       ...options,
+      chart: noAnimChart,
       plotOptions: {
         ...options.plotOptions,
         pie: {
@@ -466,6 +475,7 @@ function dashboardApexBarStyle(options, id) {
   if (options.chart?.type === 'heatmap') {
     return {
       ...options,
+      chart: noAnimChart,
       dataLabels: {
         ...options.dataLabels,
         style: {
@@ -480,6 +490,7 @@ function dashboardApexBarStyle(options, id) {
   }
   if (!['bar', 'rangeBar'].includes(options.chart?.type)) return {
     ...options,
+    chart: noAnimChart,
     dataLabels: { ...options.dataLabels,
       background: { enabled: false },
       style: { ...options.dataLabels?.style, colors: ['#ffffff'], fontWeight: 700, fontFamily: 'inherit' },
@@ -523,7 +534,7 @@ function dashboardApexBarStyle(options, id) {
   }
   const styled = {
     ...options,
-    chart: { ...options.chart, events: { ...events, ...labelEvents }, fontFamily: 'inherit', foreColor: '#1e293b', fontSize: '12px',
+    chart: { ...noAnimChart, events: { ...events, ...labelEvents }, fontFamily: 'inherit', foreColor: '#1e293b', fontSize: '12px',
       height: options.chart?.height || Math.max(320, (options.xaxis?.categories?.length || 1) * (options.series?.length > 1 && !options.chart.stacked ? 76 : 48) + 90) },
     grid: { borderColor: '#e8eef5', strokeDashArray: 4, padding: id === 'chart-ind-edad-sexo' ? { right: 24, left: 24, top: 24 } : (horizontal ? { right: 90, left: 8, top: 36 } : { right: 20, left: 16, top: 20, bottom: 25 }) },
     fill: { type: 'solid', opacity: 1 },
@@ -563,17 +574,60 @@ function dashboardApexBarStyle(options, id) {
 
 function createDashboardApexChart(element, options) {
   let current = options;
-  const chart = new ApexCharts(element, dashboardApexBarStyle(current, element.id));
-  const update = chart.updateOptions.bind(chart);
+  const chart = new ApexCharts(element, dashboardApexBarStyle(current, element?.id));
+  if (element) element._apexChart = chart;
+  const origRender = chart.render.bind(chart);
+  const origUpdate = chart.updateOptions.bind(chart);
+  let renderInFlight = null;
+  const settleFrame = (res) => new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => resolve(res));
+    } else {
+      resolve(res);
+    }
+  });
+  chart.render = (...args) => {
+    const raw = origRender(...args);
+    const p = Promise.resolve(raw)
+      .then(settleFrame)
+      .catch((err) => {
+        console.warn('Advertencia en ApexCharts.render:', element?.id, err);
+      })
+      .finally(() => {
+        if (renderInFlight === p) renderInFlight = null;
+      });
+    renderInFlight = p;
+    chart._renderPromise = p;
+    return p;
+  };
   chart.updateOptions = (next, ...args) => {
     current = dashboardMergeStyle(current, next);
-    return update(dashboardApexBarStyle(current, element.id), ...args);
+    const styled = dashboardApexBarStyle(current, element?.id);
+    if (renderInFlight) {
+      const p = renderInFlight
+        .then(() => origUpdate(styled, ...args))
+        .then(settleFrame)
+        .catch((err) => {
+          console.warn('Advertencia en ApexCharts.updateOptions:', element?.id, err);
+        });
+      chart._renderPromise = p;
+      return p;
+    }
+    const raw = origUpdate(styled, ...args);
+    const p = Promise.resolve(raw)
+      .then(settleFrame)
+      .catch((err) => {
+        console.warn('Advertencia en ApexCharts.updateOptions:', element?.id, err);
+      });
+    chart._renderPromise = p;
+    return p;
   };
   return chart;
 }
 
 function dashboardChartJsStyle(config) {
   const options = config.options ||= {};
+  options.animation = false;
   options.plugins ||= {};
   const originalLabels = options.plugins.datalabels || {};
   if (['doughnut', 'pie'].includes(config.type)) {

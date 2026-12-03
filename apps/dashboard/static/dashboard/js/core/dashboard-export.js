@@ -137,6 +137,7 @@ async function startExport() {
 
   const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
+  window.__dashboardExportInProgress = true;
   try {
     setProgress('Iniciando exportación de alta velocidad...', 6);
     await nextFrame();
@@ -155,6 +156,7 @@ async function startExport() {
     console.error('Error durante la exportación:', err);
     alert('Ocurrió un inconveniente al generar la exportación: ' + (err.message || err));
   } finally {
+    window.__dashboardExportInProgress = false;
     if (btn) btn.disabled = false;
     if (progBox) progBox.style.display = 'none';
     if (modalBackdrop) {
@@ -164,17 +166,73 @@ async function startExport() {
   }
 }
 
-// Helper para normalizar gradientes, desactivar clipPath problemáticos y asegurar visibilidad de rellenos SVG
+let _exportSvgUidCounter = 0;
+
+// Aislar IDs internos de <svg> (<defs>, <linearGradient>, <clipPath>, <mask>) para evitar colisiones
+// cuando múltiples páginas se combinan en un mismo documento HTML para impresión PDF.
+function namespaceSvgInternalIds(svgEl) {
+  if (!svgEl) return;
+  const prefix = `exp_u${++_exportSvgUidCounter}_`;
+  const idMap = new Map();
+  let localIdx = 0;
+
+  if (svgEl.id) {
+    const nextSvgId = `${prefix}s${++localIdx}`;
+    idMap.set(svgEl.id, nextSvgId);
+    svgEl.id = nextSvgId;
+  }
+
+  svgEl.querySelectorAll('[id]').forEach(node => {
+    const oldId = node.getAttribute('id');
+    if (!oldId) return;
+    const safeSuffix = oldId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const newId = `${prefix}${++localIdx}_${safeSuffix}`;
+    idMap.set(oldId, newId);
+    node.setAttribute('id', newId);
+  });
+
+  if (!idMap.size) return;
+
+  const replaceUrlRefs = (val) => {
+    if (!val || !val.includes('url(')) return val;
+    return val.replace(/url\(\s*['"]?#([^'")\s]+)['"]?\s*\)/g, (full, refId) => {
+      const mapped = idMap.get(refId);
+      return mapped ? `url(#${mapped})` : full;
+    });
+  };
+
+  const urlAttrs = ['fill', 'stroke', 'clip-path', 'mask', 'filter', 'marker-start', 'marker-mid', 'marker-end', 'style'];
+  svgEl.querySelectorAll('*').forEach(el => {
+    urlAttrs.forEach(attr => {
+      if (!el.hasAttribute(attr)) return;
+      const prev = el.getAttribute(attr);
+      const next = replaceUrlRefs(prev);
+      if (next !== prev) el.setAttribute(attr, next);
+    });
+    ['href', 'xlink:href'].forEach(hrefAttr => {
+      if (!el.hasAttribute(hrefAttr)) return;
+      const prev = el.getAttribute(hrefAttr) || '';
+      if (prev.startsWith('#')) {
+        const mapped = idMap.get(prev.slice(1));
+        if (mapped) el.setAttribute(hrefAttr, `#${mapped}`);
+      }
+    });
+  });
+}
+
+// Helper para normalizar gradientes, desactivar clipPath/mask problemáticos y asegurar visibilidad de rellenos SVG
 function fixSvgFillsForHtml2Canvas(clonedDoc, tabId, rootOverride = null) {
   if (!clonedDoc) return;
   try {
     const root = rootOverride || (tabId ? clonedDoc.getElementById('tab-' + tabId) : null) || clonedDoc;
 
-    // 1. Desactivar clip-path SVG que trunca etiquetas y barras en exportación
-    root.querySelectorAll('[clip-path], [clipPath], [style*="clip-path"]').forEach(el => {
+    // 1. Desactivar clip-path y mask SVG que ocultan o truncan barras/curvas/etiquetas en exportación
+    root.querySelectorAll('[clip-path], [clipPath], [mask], [style*="clip-path"], [style*="mask"]').forEach(el => {
       if (el.hasAttribute('clip-path')) el.removeAttribute('clip-path');
       if (el.hasAttribute('clipPath')) el.removeAttribute('clipPath');
+      if (el.hasAttribute('mask')) el.removeAttribute('mask');
       if (el.style && el.style.clipPath) el.style.clipPath = 'none';
+      if (el.style && el.style.mask) el.style.mask = 'none';
     });
 
     // 2. Normalizar rellenos con gradientes url(#...)
@@ -583,7 +641,7 @@ function renderExportChartJsCanvas(sourceCanvas, targetWidthPx, targetHeightPx, 
     }
 
     offscreenWrap = document.createElement('div');
-    offscreenWrap.style.cssText = `position:fixed;left:-100000px;top:0;width:${width}px;height:${height}px;overflow:hidden;pointer-events:none;background:#FFFFFF;contain:strict;`;
+    offscreenWrap.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px;overflow:hidden;pointer-events:none;background:#FFFFFF;opacity:0;z-index:-9999;`;
     const offCanvas = document.createElement('canvas');
     if (sourceCanvas.id) offCanvas.id = `${sourceCanvas.id}-export-hd`;
     offCanvas.width = width;
@@ -889,6 +947,8 @@ function enhanceApexSvgForExport(cloneRoot, sourceTabEl = null) {
     } catch (errVb) {
       console.warn('Advertencia calculando viewBox de exportación:', errVb);
     }
+
+    namespaceSvgInternalIds(svg);
   });
 }
 
@@ -902,7 +962,7 @@ function buildExportHtmlStage(tab, partNumber, layout = null) {
   const stage = document.createElement('div');
   stage.className = 'dashboard-export-html-stage';
   stage.setAttribute('aria-hidden', 'true');
-  stage.style.cssText = `position:fixed;left:-100000px;top:0;width:${exportSourceWidth}px;min-height:10px;padding:0;margin:0;background:#FFFFFF;z-index:1;overflow:visible;pointer-events:none;`;
+  stage.style.cssText = `position:fixed;left:0;top:0;width:${exportSourceWidth}px;min-height:10px;padding:0;margin:0;background:#FFFFFF;z-index:-9999;opacity:0;overflow:visible;pointer-events:none;`;
 
   let clone;
   if (layout?.visualRows) {
@@ -1051,6 +1111,8 @@ function buildExportHtmlStage(tab, partNumber, layout = null) {
     const hdDataUrl = renderExportChartJsDataUrl(sourceCanvas, targetW, targetH);
 
     const image = document.createElement('img');
+    image.decoding = 'sync';
+    image.loading = 'eager';
     image.src = hdDataUrl;
     image.width = targetW;
     image.height = targetH;
@@ -1245,11 +1307,13 @@ function buildStandaloneApexSvgMarkup(sourceSvg, visCard, sourceTabEl, pixelW, p
   const svgClone = sourceSvg.cloneNode(true);
   svgClone.querySelectorAll('foreignObject').forEach(fo => fo.remove());
 
-  // Desactivar clip-path para evitar recortes de etiquetas numéricas
-  svgClone.querySelectorAll('[clip-path], [clipPath], [style*="clip-path"]').forEach(el => {
+  // Desactivar clip-path y mask para evitar recortes o enmascarado vacío de series/etiquetas
+  svgClone.querySelectorAll('[clip-path], [clipPath], [mask], [style*="clip-path"], [style*="mask"]').forEach(el => {
     if (el.hasAttribute('clip-path')) el.removeAttribute('clip-path');
     if (el.hasAttribute('clipPath')) el.removeAttribute('clipPath');
+    if (el.hasAttribute('mask')) el.removeAttribute('mask');
     if (el.style && el.style.clipPath) el.style.clipPath = 'none';
+    if (el.style && el.style.mask) el.style.mask = 'none';
   });
 
   // Asegurar que cualquier gradiente referenciado url(#id) exista dentro del propio <defs> del clon
@@ -1497,6 +1561,7 @@ function buildStandaloneApexSvgMarkup(sourceSvg, visCard, sourceTabEl, pixelW, p
     'style',
     `width:${pixelW}px;height:${pixelH}px;overflow:visible;font-family:${exportSvgFont};`
   );
+  namespaceSvgInternalIds(svgClone);
 
   return new XMLSerializer().serializeToString(svgClone);
 }
@@ -1826,37 +1891,122 @@ async function renderSectionCanvas(h2c, tab, scale = 2.0) {
   return await renderSectionPartCanvas(h2c, tab, 1, scale);
 }
 
-// Prepara cada pestaña a lo sumo UNA sola vez por exportación y omite esperas artificiales:
-// si la pestaña activa ya está renderizada en pantalla, su costo es 0 ms.
-async function ensureTabReadyForExport(tabId, preparedTabs) {
-  if (preparedTabs && preparedTabs.has(tabId)) return;
+function isCardChartMountedForExport(visCard) {
+  if (!visCard || !isExportCardVisible(visCard)) return true;
+  const emptyEl = visCard.querySelector('[data-empty-chart]');
+  if (emptyEl && emptyEl.style.display !== 'none' && !emptyEl.hidden) return true;
+  if (visCard.querySelector('.chart-skeleton-placeholder')) return false;
 
+  const canvas = visCard.querySelector('canvas');
+  if (canvas) {
+    return canvas.width > 0 && canvas.height > 0;
+  }
+
+  const svgs = Array.from(visCard.querySelectorAll('svg.apexcharts-svg, .chart-container svg'));
+  const chartSvg = svgs.find(s => !s.closest('.forest-methodology-note, .visual-header'));
+  if (!chartSvg) return false;
+  const rect = chartSvg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  return Boolean(chartSvg.querySelector('.apexcharts-graphical, .apexcharts-pie, .apexcharts-radar-series, path, rect, circle'));
+}
+
+function activateTabDomOnlyForExport(tabId) {
   const targetView = document.getElementById('tab-' + tabId);
-  const alreadyVisibleAndRendered = (
+  if (!targetView) return null;
+  activeTabId = tabId;
+  document.querySelectorAll('.tab-view').forEach(view => {
+    if (view === targetView) {
+      view.classList.add('active');
+      view.style.display = 'flex';
+    } else {
+      view.classList.remove('active');
+      view.style.display = 'none';
+    }
+  });
+  void targetView.offsetWidth;
+  return targetView;
+}
+
+// Prepara cada pestaña asegurando que esté activa en el viewport, con todas las promesas asíncronas
+// de ApexCharts resueltas y con geometría real (>0 px) en cada tarjeta antes de capturar.
+async function ensureTabReadyForExport(tabId, preparedTabs) {
+  let targetView = document.getElementById('tab-' + tabId);
+  if (!targetView) return;
+
+  const wasPrepared = Boolean(preparedTabs && preparedTabs.has(tabId));
+  const isCurrentlyActive = (
     activeTabId === tabId &&
-    targetView &&
-    targetView.offsetWidth > 0 &&
-    !targetView.querySelector('.chart-skeleton-placeholder') &&
-    Boolean(targetView.querySelector('canvas, svg.apexcharts-svg, [data-empty-chart]'))
+    targetView.style.display !== 'none' &&
+    targetView.offsetWidth > 0
   );
 
-  if (alreadyVisibleAndRendered) {
-    try {
-      if (typeof updateActiveTabKPIs === 'function') updateActiveTabKPIs(tabId);
-    } catch (err) {}
-    if (preparedTabs) preparedTabs.add(tabId);
+  const visibleCards = () => Array.from(targetView.querySelectorAll('.card-visual')).filter(isExportCardVisible);
+  const allCardsReady = () => {
+    const cards = visibleCards();
+    return cards.length > 0 && cards.every(isCardChartMountedForExport);
+  };
+
+  if (wasPrepared) {
+    if (!isCurrentlyActive) {
+      activateTabDomOnlyForExport(tabId);
+      await new Promise(r => requestAnimationFrame(r));
+    }
     return;
   }
 
-  if (activeTabId !== tabId && typeof switchTab === 'function') {
+  if (isCurrentlyActive && allCardsReady()) {
+    try {
+      if (typeof updateActiveTabKPIs === 'function') updateActiveTabKPIs(tabId);
+    } catch (err) {}
+  } else if (activeTabId !== tabId && typeof switchTab === 'function') {
+    // switchTab ya invoca updateActiveTabKPIs(tabId) y renderTabCharts(tabId) una sola vez
     switchTab(tabId, document.querySelector(`.nav-item[onclick*="${tabId}"]`));
+  } else {
+    activateTabDomOnlyForExport(tabId);
+    try {
+      if (typeof updateActiveTabKPIs === 'function') updateActiveTabKPIs(tabId);
+      if (typeof renderTabCharts === 'function') renderTabCharts(tabId);
+    } catch (err) {
+      console.warn('Advertencia al preparar pestaña para exportación:', err);
+    }
   }
-  try {
-    if (typeof updateActiveTabKPIs === 'function') updateActiveTabKPIs(tabId);
-    if (typeof renderTabCharts === 'function') renderTabCharts(tabId);
-  } catch (err) {
-    console.warn('Advertencia al preparar pestaña para exportación:', err);
+
+  targetView = document.getElementById('tab-' + tabId);
+  if (!targetView) return;
+
+  // Esperar todas las promesas de renderizado/actualización de ApexCharts en curso
+  const pendingRenders = [];
+  targetView.querySelectorAll('.chart-container').forEach(container => {
+    if (container._apexChart && container._apexChart._renderPromise) {
+      pendingRenders.push(container._apexChart._renderPromise);
+    }
+  });
+  if (typeof charts !== 'undefined' && charts) {
+    Object.values(charts).forEach(inst => {
+      if (inst && inst._renderPromise) pendingRenders.push(inst._renderPromise);
+    });
   }
+  if (pendingRenders.length) {
+    await Promise.allSettled(pendingRenders);
+  }
+
+  // Esperar hasta que todas las tarjetas visibles tengan su SVG/Canvas realmente montado en el DOM
+  const deadline = performance.now() + 450;
+  while (!allCardsReady() && performance.now() < deadline) {
+    await new Promise(r => setTimeout(r, 20));
+  }
+
+  // Asegurar posicionamiento final de etiquetas en barras ApexCharts con dimensiones reales
+  if (typeof dashboardPlaceApexLabels === 'function') {
+    targetView.querySelectorAll('.chart-container').forEach(container => {
+      const inst = container._apexChart;
+      const type = inst?.w?.config?.chart?.type;
+      if (inst && ['bar', 'rangeBar'].includes(type)) {
+        try { dashboardPlaceApexLabels(inst); } catch (e) {}
+      }
+    });
+  }
+
   await new Promise(r => requestAnimationFrame(r));
   if (preparedTabs) preparedTabs.add(tabId);
 }
@@ -2079,6 +2229,8 @@ function serializeExportRoot(root, mutateInPlace = false) {
   target.querySelectorAll('button, input, select, textarea').forEach(el => el.remove());
   target.querySelectorAll('canvas').forEach(canvas => {
     const image = document.createElement('img');
+    image.decoding = 'sync';
+    image.loading = 'eager';
     image.src = canvas.toDataURL('image/png');
     image.width = canvas.width;
     image.height = canvas.height;
