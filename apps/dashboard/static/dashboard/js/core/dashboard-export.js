@@ -962,7 +962,7 @@ function buildExportHtmlStage(tab, partNumber, layout = null) {
   const stage = document.createElement('div');
   stage.className = 'dashboard-export-html-stage';
   stage.setAttribute('aria-hidden', 'true');
-  stage.style.cssText = `position:fixed;left:0;top:0;width:${exportSourceWidth}px;min-height:10px;padding:0;margin:0;background:#FFFFFF;z-index:-9999;opacity:0;overflow:visible;pointer-events:none;`;
+  stage.style.cssText = `position:fixed;left:0;top:0;width:${exportSourceWidth}px;min-height:10px;padding:0;margin:0;background:#FFFFFF;z-index:-9999;overflow:visible;pointer-events:none;`;
 
   let clone;
   if (layout?.visualRows) {
@@ -1552,7 +1552,26 @@ function buildStandaloneApexSvgMarkup(sourceSvg, visCard, sourceTabEl, pixelW, p
     svgClone.setAttribute('viewBox', `0 0 ${Math.round(origAttrW)} ${Math.round(origAttrH)}`);
   }
 
+  // Eliminar atributos con prefijos XML no declarados (ej. svgjs:data de ApexCharts) que hacen fallar
+  // el parser XML estricto de image/svg+xml en new Image()
+  [svgClone, ...svgClone.querySelectorAll('*')].forEach(node => {
+    if (!node.attributes) return;
+    Array.from(node.attributes).forEach(attr => {
+      const name = attr.name || '';
+      if (!name.includes(':')) return;
+      if (name === 'xlink:href') {
+        if (!node.hasAttribute('href')) node.setAttribute('href', attr.value);
+        node.removeAttribute('xlink:href');
+        return;
+      }
+      if (!name.startsWith('xmlns') && !name.startsWith('xml:')) {
+        node.removeAttribute(name);
+      }
+    });
+  });
+
   svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  svgClone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
   svgClone.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   svgClone.setAttribute('font-family', exportSvgFont);
   svgClone.setAttribute('width', String(pixelW));
